@@ -157,24 +157,17 @@ class AchatManager extends Component
      */
     public function ouvrirReglementFournisseur(?int $fournisseurId = null): void
     {
-        $this->fournisseurReglementId    = $fournisseurId;
-        $this->fournisseurReglementMode  = 'cash';
-        $this->fournisseurReglementNotes = '';
-        $this->fournisseurReglementMontant = $fournisseurId
-            ? app(AchatService::class)->soldeDuFournisseur($fournisseurId)
-            : null;
+        $this->fournisseurReglementId      = $fournisseurId;
+        $this->fournisseurReglementMode    = 'cash';
+        $this->fournisseurReglementNotes   = '';
+        $this->fournisseurReglementMontant = null;
 
         $this->afficherModalReglementFournisseur = true;
     }
 
     public function updatedFournisseurReglementId(): void
     {
-        if ($this->fournisseurReglementId) {
-            $this->fournisseurReglementMontant = app(AchatService::class)
-                ->soldeDuFournisseur((int) $this->fournisseurReglementId);
-        } else {
-            $this->fournisseurReglementMontant = null;
-        }
+        $this->fournisseurReglementMontant = null;
     }
 
     /**

@@ -686,8 +686,9 @@
                             </div>
                             <input type="number" step="1" min="1" max="{{ $totalDuF }}"
                                    wire:model.live="fournisseurReglementMontant"
+                                   autofocus
                                    class="w-full text-base font-extrabold text-gray-900 rounded-xl border border-gray-300 focus:border-primary py-2 px-3"
-                                   placeholder="0">
+                                   placeholder="Saisir le montant versé...">
                             @error('fournisseurReglementMontant')
                                 <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
                             @enderror
@@ -727,7 +728,11 @@
                                 wire:loading.attr="disabled"
                                 @if(! $activeSession || $achatsFournisseurImpayes->isEmpty()) disabled @endif
                                 class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm">
-                            Valider le versement
+                            @if($fournisseurReglementMontant > 0)
+                                Valider ({{ number_format((float) $fournisseurReglementMontant, 0, ',', ' ') }} F)
+                            @else
+                                Valider le versement
+                            @endif
                         </button>
                     </div>
                 </form>
