@@ -660,6 +660,12 @@ class PointOfSale extends Component
         $this->afficherModalPaiement = true;
     }
 
+    public function updatedModePaiement(): void
+    {
+        $this->erreurPaiement = '';
+        $this->resetErrorBag('montantRecu');
+    }
+
     public function updatedRemise(): void
     {
         $this->remise      = max(0, $this->remise);
@@ -840,6 +846,9 @@ class PointOfSale extends Component
     {
         if (empty($this->panier)) return;
 
+        $this->erreurPaiement = '';
+        $this->resetErrorBag('montantRecu');
+
         if ($this->modePaiement === 'multiple') {
             $this->processPaymentMultiple(
                 $this->montantCashMultiple,
@@ -920,6 +929,9 @@ class PointOfSale extends Component
     {
         if (empty($this->panier)) return;
 
+        $this->erreurPaiement = '';
+        $this->resetErrorBag('montantRecu');
+
         if (! $this->sessionCaisseId) {
             $this->verifierSession();
             if (! $this->sessionCaisseId) {
@@ -938,7 +950,9 @@ class PointOfSale extends Component
         $totalRecu = round($cash + $wave + $om + $carte, 2);
 
         if ($totalRecu < $this->total) {
-            $this->addError('montantRecu', 'Le montant total saisi (' . number_format($totalRecu, 0, ',', ' ') . ' F) est inférieur au montant à payer (' . number_format($this->total, 0, ',', ' ') . ' FCFA).');
+            $msg = 'Le montant total saisi (' . number_format($totalRecu, 0, ',', ' ') . ' F) est inférieur au montant à payer (' . number_format($this->total, 0, ',', ' ') . ' FCFA).';
+            $this->erreurPaiement = $msg;
+            $this->addError('montantRecu', $msg);
             return;
         }
 

@@ -752,6 +752,7 @@
             <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
                  @click.stop
                  x-data="{
+                     modePaiement: $wire.entangle('modePaiement'),
                      montant: {{ (float) $montantRecu }},
                      total: {{ (float) $total }},
                      canalMonnaie: 'especes',
@@ -804,7 +805,7 @@
                          }
                      },
                      valider() {
-                         if ('{{ $modePaiement }}' === 'multiple') {
+                         if (this.modePaiement === 'multiple') {
                              $wire.processPaymentMultiple(
                                  parseFloat(this.payCash) || 0,
                                  parseFloat(this.payWave) || 0,
@@ -921,6 +922,7 @@
                                         <input type="number"
                                                x-model.number="payCash"
                                                x-on:focus="$event.target.select()"
+                                               x-on:keydown.enter.prevent="valider()"
                                                placeholder="0"
                                                class="w-full text-sm font-extrabold text-dark bg-transparent border-0 p-0 focus:ring-0 focus:outline-none"/>
                                     </div>
@@ -939,6 +941,7 @@
                                         <input type="number"
                                                x-model.number="payWave"
                                                x-on:focus="$event.target.select()"
+                                               x-on:keydown.enter.prevent="valider()"
                                                placeholder="0"
                                                class="w-full text-sm font-extrabold text-dark bg-transparent border-0 p-0 focus:ring-0 focus:outline-none"/>
                                     </div>
@@ -957,6 +960,7 @@
                                         <input type="number"
                                                x-model.number="payOm"
                                                x-on:focus="$event.target.select()"
+                                               x-on:keydown.enter.prevent="valider()"
                                                placeholder="0"
                                                class="w-full text-sm font-extrabold text-dark bg-transparent border-0 p-0 focus:ring-0 focus:outline-none"/>
                                     </div>
@@ -976,6 +980,7 @@
                                         <input type="number"
                                                x-model.number="payCarte"
                                                x-on:focus="$event.target.select()"
+                                               x-on:keydown.enter.prevent="valider()"
                                                placeholder="0"
                                                class="w-full text-sm font-extrabold text-dark bg-transparent border-0 p-0 focus:ring-0 focus:outline-none"/>
                                     </div>
@@ -1010,6 +1015,10 @@
                                         <span><span x-text="formatMoney(monnaieMulti)"></span> FCFA</span>
                                     </div>
                                 </template>
+
+                                @error('montantRecu')
+                                    <p class="text-red-600 text-xs font-semibold pt-1">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     @else

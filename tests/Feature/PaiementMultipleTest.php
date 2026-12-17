@@ -157,6 +157,32 @@ class PaiementMultipleTest extends TestCase
         $this->assertEquals(0, (float) $vente->monnaie_rendue);
     }
 
+    public function test_pos_modal_tracks_livewire_mode_paiement_and_displays_multiple_error(): void
+    {
+        $this->actingAs($this->caissier);
+
+        SessionCaisse::create([
+            'reference'                  => SessionCaisse::genererReference(),
+            'user_id'                    => $this->caissier->id,
+            'fond_caisse_ouverture'      => 40000,
+            'fond_caisse_wave_ouverture' => 10000,
+            'ouvert_le'                  => now(),
+            'statut'                     => 'ouverte',
+        ]);
+
+        Livewire::test(PointOfSale::class)
+            ->call('addToCart', $this->produit->id) // 3 000 F
+            ->call('openPaymentModal')
+            ->assertSee("modePaiement: \$wire.entangle('modePaiement')", false)
+            ->assertSee("this.modePaiement === 'multiple'", false)
+            ->set('modePaiement', 'multiple')
+            ->call('processPaymentMultiple', 1000, 500, 0, 0) // 1 500 < 3 000
+            ->assertHasErrors(['montantRecu'])
+            ->assertSet('erreurPaiement', 'Le montant total saisi (1 500 F) est inférieur au montant à payer (3 000 FCFA).')
+            ->set('modePaiement', 'cash')
+            ->assertSet('erreurPaiement', '');
+    }
+
     public function test_vente_manager_can_edit_sale_to_multiple_payment(): void
     {
         $this->actingAs($this->admin);
