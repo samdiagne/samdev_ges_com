@@ -716,13 +716,20 @@
                     {{-- Répartition paiement mixte si sélectionné --}}
                     @if($editModePaiement === 'multiple')
                         <div class="bg-purple-50/60 border border-purple-200/80 rounded-2xl p-3.5 space-y-2.5">
-                            <div class="flex items-center justify-between">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
                                     <span>🔀 Répartition du paiement mixte</span>
                                 </span>
-                                <span class="text-xs font-semibold text-gray-500">
-                                    Total net : <strong class="text-primary font-bold">{{ number_format($editTotal, 0, ',', ' ') }} FCFA</strong>
-                                </span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button"
+                                            wire:click="reinitialiserEditPaiementMultiple"
+                                            class="text-[11px] text-purple-700 hover:underline font-semibold">
+                                        Tout mettre à 0
+                                    </button>
+                                    <span class="text-xs font-semibold text-gray-500">
+                                        Total net : <strong class="text-primary font-bold">{{ number_format($editTotal, 0, ',', ' ') }} FCFA</strong>
+                                    </span>
+                                </div>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -736,6 +743,8 @@
                                     </div>
                                     <input type="number" min="0" step="50"
                                            wire:model.live.debounce.300ms="editMontantCash"
+                                           x-on:focus="$event.target.select()"
+                                           placeholder="0"
                                            class="w-full text-xs font-bold text-dark border-0 p-0 focus:ring-0 focus:outline-none"/>
                                 </div>
 
@@ -749,6 +758,8 @@
                                     </div>
                                     <input type="number" min="0" step="50"
                                            wire:model.live.debounce.300ms="editMontantWave"
+                                           x-on:focus="$event.target.select()"
+                                           placeholder="0"
                                            class="w-full text-xs font-bold text-dark border-0 p-0 focus:ring-0 focus:outline-none"/>
                                 </div>
 
@@ -762,6 +773,8 @@
                                     </div>
                                     <input type="number" min="0" step="50"
                                            wire:model.live.debounce.300ms="editMontantOm"
+                                           x-on:focus="$event.target.select()"
+                                           placeholder="0"
                                            class="w-full text-xs font-bold text-dark border-0 p-0 focus:ring-0 focus:outline-none"/>
                                 </div>
 
@@ -775,12 +788,14 @@
                                     </div>
                                     <input type="number" min="0" step="50"
                                            wire:model.live.debounce.300ms="editMontantCarte"
+                                           x-on:focus="$event.target.select()"
+                                           placeholder="0"
                                            class="w-full text-xs font-bold text-dark border-0 p-0 focus:ring-0 focus:outline-none"/>
                                 </div>
                             </div>
 
                             @php
-                                $totalMultiSaisi = $editMontantCash + $editMontantWave + $editMontantOm + $editMontantCarte;
+                                $totalMultiSaisi = (float) ($editMontantCash ?: 0) + (float) ($editMontantWave ?: 0) + (float) ($editMontantOm ?: 0) + (float) ($editMontantCarte ?: 0);
                                 $diffMulti = round($totalMultiSaisi - $editTotal, 2);
                             @endphp
                             <div class="flex items-center justify-between pt-1 border-t border-purple-200 text-xs">
@@ -929,12 +944,16 @@
                                 @if($editModePaiement !== 'a_regler')
                                     <div class="flex items-center justify-between pt-1">
                                         <span class="text-gray-500">Montant reçu :</span>
-                                        <div class="flex items-center gap-1">
-                                            <input wire:model.live="editMontantRecu"
-                                                   type="number" min="0" step="100"
-                                                   class="w-24 text-right px-2 py-1 border border-gray-200 rounded-lg text-xs bg-white font-semibold"/>
-                                            <span class="text-[10px] text-gray-400">FCFA</span>
-                                        </div>
+                                        @if($editModePaiement === 'multiple')
+                                            <span class="font-bold text-dark">{{ number_format((float) $editMontantRecu, 0, ',', ' ') }} FCFA</span>
+                                        @else
+                                            <div class="flex items-center gap-1">
+                                                <input wire:model.live="editMontantRecu"
+                                                       type="number" min="0" step="100"
+                                                       class="w-24 text-right px-2 py-1 border border-gray-200 rounded-lg text-xs bg-white font-semibold"/>
+                                                <span class="text-[10px] text-gray-400">FCFA</span>
+                                            </div>
+                                        @endif
                                     </div>
 
                                     <div class="flex justify-between text-emerald-700 font-semibold pt-1 border-t border-dashed border-gray-200">
@@ -948,22 +967,29 @@
                 </div>
 
                 {{-- Footer actions --}}
-                <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-gray-100 bg-gray-50/70 flex-shrink-0">
-                    <button type="button"
-                            wire:click="annulerModification"
-                            class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200 rounded-xl transition-colors">
-                        Annuler
-                    </button>
-                    <button type="button"
-                            wire:click="updateVente"
-                            wire:loading.attr="disabled"
-                            class="px-5 py-2.5 bg-primary hover:bg-primary/95 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-primary/25 flex items-center gap-2 disabled:opacity-50">
-                        <svg wire:loading wire:target="updateVente" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                        </svg>
-                        <span>Enregistrer les modifications</span>
-                    </button>
+                <div class="px-5 py-3.5 border-t border-gray-100 bg-gray-50/70 flex-shrink-0 space-y-2">
+                    @if($errors->has('editModePaiement') || $errors->has('editLignes'))
+                        <div class="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl text-xs font-semibold">
+                            {{ $errors->first('editModePaiement') ?: $errors->first('editLignes') }}
+                        </div>
+                    @endif
+                    <div class="flex items-center justify-end gap-2.5">
+                        <button type="button"
+                                wire:click="annulerModification"
+                                class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200 rounded-xl transition-colors">
+                            Annuler
+                        </button>
+                        <button type="button"
+                                wire:click="updateVente"
+                                wire:loading.attr="disabled"
+                                class="px-5 py-2.5 bg-primary hover:bg-primary/95 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-primary/25 flex items-center gap-2 disabled:opacity-50">
+                            <svg wire:loading wire:target="updateVente" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                            </svg>
+                            <span>Enregistrer les modifications</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

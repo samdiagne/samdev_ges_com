@@ -227,4 +227,46 @@ class PaiementMultipleTest extends TestCase
         $this->assertEquals(1000, (float) $vente->montant_om);
         $this->assertEquals(0, (float) $vente->montant_carte);
     }
+
+    public function test_vente_manager_edit_multiple_handles_empty_inputs_and_solde(): void
+    {
+        $this->actingAs($this->admin);
+
+        $vente = app(VenteService::class)->creerVente(
+            panier: [
+                [
+                    'produit_id'    => $this->produit->id,
+                    'nom'           => $this->produit->nom,
+                    'prix_unitaire' => 3000,
+                    'quantite'      => 2,
+                    'remise'        => 0,
+                    'total'         => 6000,
+                ]
+            ],
+            paiement: [
+                'mode_paiement' => 'card',
+                'montant_recu'  => 6000,
+            ]
+        );
+
+        // Vérifier normalisation card -> carte, vidage à "" sans TypeError, reset et bouton Solde
+        Livewire::test(VenteManager::class)
+            ->call('edit', $vente->id)
+            ->assertSet('editModePaiement', 'carte')
+            ->set('editModePaiement', 'multiple')
+            ->call('reinitialiserEditPaiementMultiple')
+            ->set('editMontantCash', '')
+            ->set('editMontantWave', 2500)
+            ->call('affecterEditReste', 'om')
+            ->assertSet('editMontantOm', 3500.0)
+            ->call('updateVente')
+            ->assertHasNoErrors();
+
+        $vente->refresh();
+        $this->assertEquals('multiple', $vente->mode_paiement);
+        $this->assertEquals(0, (float) $vente->montant_cash);
+        $this->assertEquals(2500, (float) $vente->montant_wave);
+        $this->assertEquals(3500, (float) $vente->montant_om);
+        $this->assertEquals(0, (float) $vente->monnaie_rendue_especes);
+    }
 }

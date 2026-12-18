@@ -45,12 +45,12 @@ class VenteManager extends Component
     public ?int   $editClientId          = null;
     public string $editDate              = '';
     public string $editModePaiement      = 'cash';
-    public float  $editMontantCash       = 0;
-    public float  $editMontantWave       = 0;
-    public float  $editMontantOm         = 0;
-    public float  $editMontantCarte      = 0;
-    public float  $editRemise            = 0;
-    public float  $editMontantRecu       = 0;
+    public $editMontantCash              = 0;
+    public $editMontantWave              = 0;
+    public $editMontantOm                = 0;
+    public $editMontantCarte             = 0;
+    public $editRemise                   = 0;
+    public $editMontantRecu              = 0;
     public ?string $editNotes            = '';
     public array  $editLignes            = [];
 
@@ -284,7 +284,7 @@ class VenteManager extends Component
         $this->editReference    = $vente->reference;
         $this->editClientId     = $vente->client_id;
         $this->editDate         = $vente->vendu_le ? $vente->vendu_le->format('Y-m-d\TH:i') : now()->format('Y-m-d\TH:i');
-        $this->editModePaiement = $vente->mode_paiement;
+        $this->editModePaiement = $vente->mode_paiement === 'card' ? 'carte' : ($vente->mode_paiement ?: 'cash');
         $this->editRemise       = (float) $vente->remise;
         $this->editMontantRecu  = (float) $vente->montant_recu;
         $this->editNotes        = $vente->notes ?? '';
@@ -299,9 +299,11 @@ class VenteManager extends Component
             $this->editMontantWave = (float) $vente->total;
         } elseif ($this->editModePaiement === 'om' && $this->editMontantOm == 0) {
             $this->editMontantOm = (float) $vente->total;
-        } elseif (in_array($this->editModePaiement, ['carte', 'card']) && $this->editMontantCarte == 0) {
+        } elseif ($this->editModePaiement === 'carte' && $this->editMontantCarte == 0) {
             $this->editMontantCarte = (float) $vente->total;
         }
+
+        $this->resetErrorBag();
 
         $this->editLignes = $vente->lignes->map(fn($l) => [
             'id'            => $l->id,
@@ -404,35 +406,47 @@ class VenteManager extends Component
 
     public function recalculerEditTotaux(): void
     {
+        $remise = max(0, (float) ($this->editRemise ?: 0));
+        $cash   = max(0, (float) ($this->editMontantCash ?: 0));
+        $wave   = max(0, (float) ($this->editMontantWave ?: 0));
+        $om     = max(0, (float) ($this->editMontantOm ?: 0));
+        $carte  = max(0, (float) ($this->editMontantCarte ?: 0));
+        $recu   = max(0, (float) ($this->editMontantRecu ?: 0));
+
         $this->editSousTotal = round(array_sum(array_column($this->editLignes, 'total')), 2);
-        $this->editTotal     = max(0, round($this->editSousTotal - $this->editRemise, 2));
+        $this->editTotal     = max(0, round($this->editSousTotal - $remise, 2));
 
         if ($this->editModePaiement === 'a_regler') {
             $this->editMontantRecu   = 0;
             $this->editMonnaieRendue = 0;
         } elseif ($this->editModePaiement === 'multiple') {
-            $sommeMulti = round($this->editMontantCash + $this->editMontantWave + $this->editMontantOm + $this->editMontantCarte, 2);
+            $sommeMulti = round($cash + $wave + $om + $carte, 2);
             $this->editMontantRecu   = $sommeMulti;
             $this->editMonnaieRendue = max(0, round($sommeMulti - $this->editTotal, 2));
         } else {
-            if ($this->editMontantRecu < $this->editTotal) {
-                $this->editMontantRecu = $this->editTotal;
+            if ($recu < $this->editTotal) {
+                $recu = $this->editTotal;
+                $this->editMontantRecu = $recu;
             }
-            $this->editMonnaieRendue = max(0, round($this->editMontantRecu - $this->editTotal, 2));
+            $this->editMonnaieRendue = max(0, round($recu - $this->editTotal, 2));
         }
     }
 
     public function updatedEditRemise(): void { $this->recalculerEditTotaux(); }
     public function updatedEditMontantRecu(): void { $this->recalculerEditTotaux(); }
-    public function updatedEditMontantCash(): void { $this->recalculerEditTotaux(); }
-    public function updatedEditMontantWave(): void { $this->recalculerEditTotaux(); }
-    public function updatedEditMontantOm(): void { $this->recalculerEditTotaux(); }
-    public function updatedEditMontantCarte(): void { $this->recalculerEditTotaux(); }
+    public function updatedEditMontantCash(): void { $this->resetErrorBag('editModePaiement'); $this->recalculerEditTotaux(); }
+    public function updatedEditMontantWave(): void { $this->resetErrorBag('editModePaiement'); $this->recalculerEditTotaux(); }
+    public function updatedEditMontantOm(): void { $this->resetErrorBag('editModePaiement'); $this->recalculerEditTotaux(); }
+    public function updatedEditMontantCarte(): void { $this->resetErrorBag('editModePaiement'); $this->recalculerEditTotaux(); }
 
     public function updatedEditModePaiement($value): void
     {
+        $this->resetErrorBag('editModePaiement');
         if ($value === 'multiple') {
-            $totalSaisi = $this->editMontantCash + $this->editMontantWave + $this->editMontantOm + $this->editMontantCarte;
+            $totalSaisi = (float) ($this->editMontantCash ?: 0)
+                + (float) ($this->editMontantWave ?: 0)
+                + (float) ($this->editMontantOm ?: 0)
+                + (float) ($this->editMontantCarte ?: 0);
             if ($totalSaisi == 0 && $this->editTotal > 0) {
                 $this->editMontantCash = $this->editTotal;
             }
@@ -440,13 +454,28 @@ class VenteManager extends Component
         $this->recalculerEditTotaux();
     }
 
+    public function reinitialiserEditPaiementMultiple(): void
+    {
+        $this->editMontantCash  = 0;
+        $this->editMontantWave  = 0;
+        $this->editMontantOm    = 0;
+        $this->editMontantCarte = 0;
+        $this->resetErrorBag('editModePaiement');
+        $this->recalculerEditTotaux();
+    }
+
     public function affecterEditReste(string $mode): void
     {
+        $cash  = max(0, (float) ($this->editMontantCash ?: 0));
+        $wave  = max(0, (float) ($this->editMontantWave ?: 0));
+        $om    = max(0, (float) ($this->editMontantOm ?: 0));
+        $carte = max(0, (float) ($this->editMontantCarte ?: 0));
+
         $autres = 0.0;
-        if ($mode !== 'cash')  $autres += $this->editMontantCash;
-        if ($mode !== 'wave')  $autres += $this->editMontantWave;
-        if ($mode !== 'om')    $autres += $this->editMontantOm;
-        if ($mode !== 'carte') $autres += $this->editMontantCarte;
+        if ($mode !== 'cash')  $autres += $cash;
+        if ($mode !== 'wave')  $autres += $wave;
+        if ($mode !== 'om')    $autres += $om;
+        if ($mode !== 'carte') $autres += $carte;
 
         $reste = max(0, round($this->editTotal - $autres, 2));
 
@@ -455,6 +484,7 @@ class VenteManager extends Component
         if ($mode === 'om')    $this->editMontantOm    = $reste;
         if ($mode === 'carte') $this->editMontantCarte = $reste;
 
+        $this->resetErrorBag('editModePaiement');
         $this->recalculerEditTotaux();
     }
 
@@ -470,8 +500,16 @@ class VenteManager extends Component
             return;
         }
 
+        $this->recalculerEditTotaux();
+
+        $cashInput  = max(0, (float) ($this->editMontantCash ?: 0));
+        $waveInput  = max(0, (float) ($this->editMontantWave ?: 0));
+        $omInput    = max(0, (float) ($this->editMontantOm ?: 0));
+        $carteInput = max(0, (float) ($this->editMontantCarte ?: 0));
+        $remise     = max(0, (float) ($this->editRemise ?: 0));
+
         if ($this->editModePaiement === 'multiple') {
-            $sommeMulti = round($this->editMontantCash + $this->editMontantWave + $this->editMontantOm + $this->editMontantCarte, 2);
+            $sommeMulti = round($cashInput + $waveInput + $omInput + $carteInput, 2);
             if ($sommeMulti < $this->editTotal) {
                 $this->addError('editModePaiement', 'Le total réparti (' . number_format($sommeMulti, 0, ',', ' ') . ' F) est inférieur au total de la vente (' . number_format($this->editTotal, 0, ',', ' ') . ' FCFA).');
                 return;
@@ -481,7 +519,7 @@ class VenteManager extends Component
         $vente = Vente::with(['lignes.produit', 'facture'])->findOrFail($this->modifierVenteId);
         $stockService = app(StockService::class);
 
-        DB::transaction(function () use ($vente, $stockService) {
+        DB::transaction(function () use ($vente, $stockService, $cashInput, $waveInput, $omInput, $carteInput, $remise) {
             // 1. Gestion des stocks
             $anciennesLignes = $vente->lignes->keyBy('produit_id');
             $nouvellesLignesByProduit = collect($this->editLignes)->filter(fn($l) => !empty($l['produit_id']))->keyBy('produit_id');
@@ -551,11 +589,11 @@ class VenteManager extends Component
             $venduLe = $this->editDate ? Carbon::parse($this->editDate) : $vente->vendu_le;
 
             if ($this->editModePaiement === 'multiple') {
-                $monnaieRendueEspeces = max(0, round(($this->editMontantCash + $this->editMontantWave + $this->editMontantOm + $this->editMontantCarte) - $this->editTotal, 2));
-                $mCash  = max(0, round($this->editMontantCash - $monnaieRendueEspeces, 2));
-                $mWave  = (float) $this->editMontantWave;
-                $mOm    = (float) $this->editMontantOm;
-                $mCarte = (float) $this->editMontantCarte;
+                $monnaieRendueEspeces = max(0, round(($cashInput + $waveInput + $omInput + $carteInput) - $this->editTotal, 2));
+                $mCash  = max(0, round($cashInput - $monnaieRendueEspeces, 2));
+                $mWave  = $waveInput;
+                $mOm    = $omInput;
+                $mCarte = $carteInput;
             } elseif ($this->editModePaiement === 'cash') {
                 $mCash = (float) $this->editTotal; $mWave = 0; $mOm = 0; $mCarte = 0;
             } elseif ($this->editModePaiement === 'wave') {
@@ -569,19 +607,21 @@ class VenteManager extends Component
             }
 
             $vente->update([
-                'client_id'      => $this->editClientId ?: null,
-                'statut'         => $estARegler ? 'en_attente' : 'completee',
-                'mode_paiement'  => $this->editModePaiement,
-                'montant_cash'   => $estARegler ? 0 : $mCash,
-                'montant_wave'   => $estARegler ? 0 : $mWave,
-                'montant_om'     => $estARegler ? 0 : $mOm,
-                'montant_carte'  => $estARegler ? 0 : $mCarte,
-                'total'          => $this->editTotal,
-                'remise'         => $this->editRemise,
-                'montant_recu'   => $estARegler ? 0 : $this->editMontantRecu,
-                'monnaie_rendue' => $estARegler ? 0 : $this->editMonnaieRendue,
-                'notes'          => $this->editNotes ?: null,
-                'vendu_le'       => $venduLe,
+                'client_id'              => $this->editClientId ?: null,
+                'statut'                 => $estARegler ? 'en_attente' : 'completee',
+                'mode_paiement'          => $this->editModePaiement,
+                'montant_cash'           => $estARegler ? 0 : $mCash,
+                'montant_wave'           => $estARegler ? 0 : $mWave,
+                'montant_om'             => $estARegler ? 0 : $mOm,
+                'montant_carte'          => $estARegler ? 0 : $mCarte,
+                'total'                  => $this->editTotal,
+                'remise'                 => $remise,
+                'montant_recu'           => $estARegler ? 0 : $this->editMontantRecu,
+                'monnaie_rendue'         => $estARegler ? 0 : $this->editMonnaieRendue,
+                'monnaie_rendue_especes' => $estARegler ? 0 : $this->editMonnaieRendue,
+                'monnaie_rendue_wave'    => 0,
+                'notes'                  => $this->editNotes ?: null,
+                'vendu_le'               => $venduLe,
             ]);
 
             // 4. Mettre à jour la facture si elle existe
